@@ -233,6 +233,52 @@ class TestVulnerabilityParser:
             == expected_result
         )
 
+    @pytest.mark.parametrize(
+        "vuln_bin_fix_version,installed_source_version,"
+        "vuln_source_fixed_version,expected",
+        (
+            # binary has a fix version for the fixed source version, so
+            # this method does not apply
+            ("1.1.5", "1.1.0", "1.1.2", False),
+            # installed source version is older than the fixed one
+            (None, "6.8.0-146.146", "6.8.0-147.147", True),
+            # installed source version is equal to the fixed one
+            (None, "6.8.0-147.147", "6.8.0-147.147", False),
+            # installed source version is newer than the fixed one
+            (None, "6.8.0-148.148", "6.8.0-147.147", False),
+            # epoch makes the installed version newer
+            (None, "1:1.0-1", "2.0-1", False),
+            # epoch on the fixed version makes the installed one older
+            (None, "2.0-1", "1:1.0-1", True),
+            # equal versions with an esm suffix
+            (None, "1.2.3-1ubuntu1+esm2", "1.2.3-1ubuntu1+esm2", False),
+            # older than the esm fixed version
+            (None, "1.2.3-1ubuntu1+esm1", "1.2.3-1ubuntu1+esm2", True),
+            # tilde sorts before the version without it
+            (None, "1.2.3~rc1-1", "1.2.3-1", True),
+        ),
+    )
+    @mock.patch(
+        M_PATH + "VulnerabilityParser._get_installed_source_pkg_version"
+    )
+    def test_is_vulnerability_valid_but_not_fixable(
+        self,
+        m_get_installed_source_pkg_version,
+        vuln_bin_fix_version,
+        installed_source_version,
+        vuln_source_fixed_version,
+        expected,
+    ):
+        m_get_installed_source_pkg_version.return_value = (
+            installed_source_version
+        )
+        parser = ConcreteVulnerabilityParser()
+        assert expected == parser.is_vulnerability_valid_but_not_fixable(
+            vuln_bin_fix_version,
+            "linux-libc-dev",
+            vuln_source_fixed_version,
+        )
+
 
 class TestGetVulnerabilityFixStatus:
     @pytest.mark.parametrize(
